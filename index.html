@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>무역서류 자동 생성기 | Trade Document Generator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            color: white;
+            padding: 40px 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 36px;
+            margin-bottom: 15px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 16px;
+            opacity: 0.9;
+            margin-bottom: 30px;
+        }
+
+        .nav-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .nav-btn {
+            padding: 15px 30px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 600;
+            transition: all 0.3s;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .nav-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.5);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .nav-btn.active {
+            background: rgba(255, 255, 255, 0.3);
+            border-color: white;
+        }
+
+        .nav-btn:active {
+            transform: translateY(0);
+        }
+
+        .content-wrapper {
+            padding: 40px;
+        }
+
+        .document-section {
+            display: none;
+            margin-bottom: 0;
+            padding: 40px;
+            background: #f8f9fa;
+            border-radius: 15px;
+            border-left: 5px solid #667eea;
+        }
+
+        .document-section.active {
+            display: block;
+        }
+
+        .section-title {
+            font-size: 32px;
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .section-title::before {
+            content: '';
+            width: 8px;
+            height: 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 4px;
+        }
+
+        .section-subtitle {
+            font-size: 16px;
+            color: #6c757d;
+            margin-bottom: 30px;
+            padding-left: 23px;
+        }
+
+        .form-section {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .form-section h3 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+            font-size: 20px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group.full-width {
+            grid-column: 1 / -1;
+        }
+
+        label {
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        input, select, textarea {
+            padding: 12px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s;
+            font-family: inherit;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .items-section {
+            margin-top: 30px;
+        }
+
+        .item-row {
+            display: grid;
+            grid-template-columns: 3fr 1fr 1fr 1fr 1fr 80px;
+            gap: 15px;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            align-items: start;
+        }
+
+        .item-row textarea {
+            min-height: 80px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            padding: 8px 16px;
+            font-size: 12px;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 30px;
+            flex-wrap: wrap;
+        }
+
+        /* PDF Preview Template */
+        .pdf-template {
+            display: none;
+            background: white;
+            padding: 40px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .pdf-template.generating {
+            display: block;
+        }
+
+        .pdf-header {
+            border-bottom: 3px solid #2c3e50;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+
+        .pdf-title {
+            font-size: 28px;
+            font-weight: bold;
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .pdf-info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .pdf-info-block {
+            border: 2px solid #dee2e6;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .pdf-info-block h4 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .pdf-info-block p {
+            margin: 5px 0;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .pdf-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+
+        .pdf-table th {
+            background: #2c3e50;
+            color: white;
+            padding: 12px 8px;
+            text-align: left;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .pdf-table td {
+            padding: 10px 8px;
+            border: 1px solid #dee2e6;
+            font-size: 11px;
+            vertical-align: top;
+        }
+
+        .pdf-table .description-cell {
+            min-height: 60px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .pdf-table tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+
+        .pdf-footer {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid #dee2e6;
+        }
+
+        .pdf-footer-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .pdf-footer p {
+            font-size: 11px;
+            margin: 5px 0;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .text-bold {
+            font-weight: bold;
+        }
+
+        .divider {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .item-row {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-buttons {
+                flex-direction: column;
+            }
+
+            .nav-btn {
+                width: 100%;
+            }
+
+            .header h1 {
+                font-size: 28px;
+            }
+
+            .section-title {
+                font-size: 24px;
+            }
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #28a745;
+            color: white;
+            padding: 15px 25px;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            display: none;
+            z-index: 1000;
+        }
+
+        .notification.show {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .back-to-top {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="notification" id="notification">저장되었습니다!</div>
+    <button class="back-to-top" id="backToTop" onclick="scrollToTop()">↑</button>
+
+    <div class="container">
+        <div class="header">
+            <h1>🌐 무역서류 자동 생성기</h1>
+            <p>Trade Document Generator - Professional Export Documents</p>
+            
+            <div class="nav-buttons">
+                <button class="nav-btn active" onclick="switchSection('proforma')">📄 Proforma Invoice<br><small>견적 송장</small></button>
+                <button class="nav-btn" onclick="switchSection('commercial')">📋 Commercial Invoice<br><small>상업 송장</small></button>
+                <button class="nav-btn" onclick="switchSection('packing')">📦 Packing List<br><small>포장 명세서</small></button>
+            </div>
+        </div>
+
+        <div class="content-wrapper">
+            <!-- Proforma Invoice Section -->
+            <div id="proforma" class="document-section active">
+                <h2 class="section-title">📄 Proforma Invoice</h2>
+                <p class="section-subtitle">견적 송장 - 수출 전 견적서 발행용</p>
+
+                <div class="form-section">
+                    <h3>📤 Seller Information (수출자 정보)</h3>
+                    <div class="form-grid">
+                        <div class="form-group full-width">
+                            <label>Company Name (회사명) *</label>
+                            <input type="text" id="p_seller_company" placeholder="예: ABC Trading Co., Ltd.">
+                        </div>
+                        <div class="form-group full-width">
+                            <label>Address (주소) *</label>
+                            <textarea id="p_seller_address" placeholder="예: 123 Business St, Seoul, Korea"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Tel *</label>
+                            <input type="text" id="p_seller_tel" placeholder="예: +82-2-1234-5678">
+                        </div>
+                        <div class="form-group">
+                            <label>Email *</label>
+                            <input type="email" id="p_seller_email" placeholder="예: export@company.com">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>📥 Buyer Information (수입자 정보)</h3>
+                    <div class="form-grid">
+                        <div class="form-group full-width">
+                            <label>Company Name (회사명) *</label>
+                            <input type="text" id="p_buyer_company" placeholder="예: Global Import Inc.">
+                        </div>
+                        <div class="form-group full-width">
+                            <label>Address (주소) *</label>
+                            <textarea id="p_buyer_address" placeholder="예: 456 Trade Ave, New York, USA"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Tel</label>
+                            <input type="text" id="p_buyer_tel" placeholder="예: +1-212-555-1234">
+                        </div>
+                        <div class="form-group">
+                            <label>Email</label>
+                            <input type="email" id="p_buyer_email" placeholder="예: import@buyer.com">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>📝 Invoice Details (송장 정보)</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Invoice No. *</label>
+                            <input type="text" id="p_invoice_no" placeholder="예: PI-2024-001">
+                        </div>
+                        <div class="form-group">
+                            <label>Date *</label>
+                            <input type="date" id="p_date">
+                        </div>
+                        <div class="form-group">
+                            <label>Payment Terms *</label>
+                            <select id="p_payment_terms">
+                                <option value="">선택하세요</option>
+                                <option value="T/T in Advance">T/T in Advance (선급)</option>
+                                <option value="T/T 30 Days">T/T 30 Days</option>
+                                <option value="T/T 60 Days">T/T 60 Days</option>
+                                <option value="L/C at Sight">L/C at Sight</option>
+                                <option value="L/C 30 Days">L/C 30 Days</option>
+                                <option value="L/C 60 Days">L/C 60 Days</option>
+                                <option value="D/P at Sight">D/P at Sight</option>
+                                <option value="D/A 30 Days">D/A 30 Days</option>
+                                <option value="Free of Charge">Free of Charge (무상)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Incoterms *</label>
+                            <select id="p_incoterms">
+                                <option value="">선택하세요</option>
+                                <option value="EXW">EXW (Ex Works)</option>
+                                <option value="FOB">FOB (Free On Board)</option>
+                                <option value="CFR">CFR (Cost and Freight)</option>
+                                <option value="CIF">CIF (Cost, Insurance and Freight)</option>
+                                <option value="DAP">DAP (Delivered At Place)</option>
+                                <option value="DDP">DDP (Delivered Duty Paid)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Port of Loading</label>
+                            <input type="text" id="p_port_loading" placeholder="예: Busan, Korea">
+                        </div>
+                        <div class="form-group">
+                            <label>Port of Discharge</label>
+                            <input type="text" id="p_port_discharge" placeholder="예: Los Angeles, USA">
+                        </div>
+                        <div class="form-group">
+                            <label>Currency *</label>
+                            <select id="p_currency">
+                                <option value="USD">USD</option>
+                                <option value="EUR">EUR</option>
+                                <option value="KRW">KRW</option>
+                                <option value="JPY">JPY</option>
+                                <option value="CNY">CNY</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Validity (유효기간)</label>
+                            <input type="date" id="p_validity">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section items-section">
+                    <h3>📦 Items (품목 정보)</h3>
+                    <div id="p_items_container">
+                        <div class="item-row">
+                            <div class="form-group">
+                                <label>Description / HS Code *</label>
+                                <textarea class="p_description" placeholder="상세 품목 설명 및 HS Code 입력&#10;예: Premium Green Tea Powder&#10;HS Code: 0902.10.0000&#10;Grade: Organic, Food Grade&#10;Packing: 500g per bag"></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label>Quantity *</label>
+                                <input type="number" class="p_quantity" placeholder="100">
+                            </div>
+                            <div class="form-group">
+                                <label>Unit</label>
+                                <select class="p_unit">
+                                    <option value="PCS">PCS</option>
+                                    <option value="EA">EA</option>
+                                    <option value="SET">SET</option>
+                                    <option value="KG">KG</option>
+                                    <option value="G">G</option>
+                                    <option value="L">L</option>
+                                    <option value="ML">ML</option>
+                                    <option value="CTN">CTN</option>
+                                    <option value="BOX">BOX</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Unit Price *</label>
+                                <input type="number" step="0.01" class="p_unit_price" placeholder="10.00">
+                            </div>
+                            <div class="form-group">
+                                <label>Amount</label>
+                                <input type="number" step="0.01" class="p_amount" readonly>
+                            </div>
+                            <div class="form-group">
+                                <label>&nbsp;</label>
+                                <button class="btn btn-danger" onclick="removeItem(this)">삭제</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-secondary" onclick="addItem('p')">+ 품목 추가</button>
+                    
+                    <div style="margin-top: 25px; padding: 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 10px; color: white;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; font-size: 18px; font-weight: 600;">
+                            <div>
+                                <span style="opacity: 0.9;">Total Quantity:</span>
+                                <span id="p_total_quantity" style="margin-left: 10px; font-size: 24px;">0</span>
+                            </div>
+                            <div style="text-align: right;">
+                                <span style="opacity: 0.9;">Total Amount:</span>
+                                <span id="p_total_amount" style="margin-left: 10px; font-size: 24px;">0.00</span>
+                                <span id="p_total_currency" style="margin-left: 5px;">USD</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>🏦 Bank Information (은행 정보)</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Bank Name</label>
+                            <input type="text" id="p_bank_name" placeholder="예: Korea Exchange Bank">
+                        </div>
+                        <div class="form-group">
+                            <label>Branch</label>
+                            <input type="text" id="p_bank_branch" placeholder="예: Seoul Main Branch">
+                        </div>
+                        <div class="form-group">
+                            <label>Account Holder</label>
+                            <input type="text" id="p_bank_holder" placeholder="예: ABC Trading Co., Ltd.">
+                        </div>
+                        <div class="form-group">
+                            <label>Account Number</label>
+                            <input type="text" id="p_bank_account" placeholder="예: 123-456-7890">
+                        </div>
+                        <div class="form-group">
+                            <label>SWIFT Code</label>
+                            <input type="text" id="p_bank_swift" placeholder="예: KOEXKRSE">
+                        </div>
+                        <div class="form-group">
+                            <label>Bank Address</label>
+                            <input type="text" id="p_bank_address" placeholder="예: 181 Euljiro, Jung-gu, Seoul, Korea">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>📌 Remarks (특이사항)</h3>
+                    <div class="form-group full-width">
+                        <label>Special Terms & Conditions</label>
+                        <textarea id="p_remarks" rows="6" placeholder="예:&#10;- Delivery within 30 days after receipt of L/C&#10;- Payment by T/T 50% in advance, 50% before shipment&#10;- Price valid for 30 days from quotation date&#10;- FOB Busan port, Korea&#10;- Partial shipment not allowed"></textarea>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>🏢 Company Seal (회사 도장)</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Upload Seal Image (도장 이미지 업로드)</label>
+                            <input type="file" id="p_seal_upload" accept="image/*" onchange="handleSealUpload('p', this)">
+                            <small style="color: #666;">권장: PNG 투명 배경, 정사각형</small>
+                        </div>
+                        <div class="form-group">
+                            <label>Seal Size (도장 크기): <span id="p_seal_size_value">100</span>px</label>
+                            <input type="range" id="p_seal_size" min="50" max="200" value="100" style="width: 100%;" oninput="updateSealSize('p', this.value)">
+                        </div>
+                    </div>
+                    <div id="p_seal_preview" style="margin-top: 10px; padding: 20px; background: #f8f9fa; border-radius: 8px; text-align: center; display: none;">
+                        <p style="margin-bottom: 10px; font-weight: 600;">미리보기:</p>
+                        <img id="p_seal_image" style="max-width: 100%; border: 1px solid #ddd;">
+                    </div>
+                    <input type="hidden" id="p_seal_data">
+                </div>
+
+                <div class="button-group">
+                    <button class="btn btn-primary" onclick="generatePDF('proforma')">📥 PDF 다운로드</button>
+                    <button class="btn btn-primary" onclick="exportToExcel('proforma')" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">📊 Excel 다운로드</button>
+                    <button class="btn btn-success" onclick="saveData('proforma')">💾 데이터 저장</button>
+                    <button class="btn btn-secondary" onclick="loadData('proforma')">📂 데이터 불러오기</button>
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- Commercial Invoice Section -->
+            <div id="commercial" class="document-section">
+                <h2 class="section-title">📋 Commercial Invoice</h2>
+                <p class="section-subtitle">상업 송장 - 정식 수출 서류</p>
+
+                <div class="form-section">
+                    <h3>📤 Seller/Exporter Information (수출자 정보)</h3>
+                    <div class="form-grid">
+                        <div class="form-group full-width">
+                            <label>Company Name *</label>
+                            <input type="text" id="c_seller_company" placeholder="예: ABC Trading Co., Ltd.">
+                        </div>
+                        <div class="form-group full-width">
+                            <label>Address *</label>
+                            <textarea id="c_seller_address"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Tel *</label>
+                            <input type="text" id="c_seller_tel">
+                        </div>
+                        <div class="form-group">
+                            <label>Email *</label>
+                            <input type="email" id="c_seller_email">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>📥 Buyer/Consignee Information (수입자 정보)</h3>
+                    <div class="form-grid">
+                        <div class="form-group full-width">
+                            <label>Company Name *</label>
+                            <input type="text" id="c_buyer_company">
+                        </div>
+                        <div class="form-group full-width">
+                            <label>Address *</label>
+                            <textarea id="c_buyer_address"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Tel</label>
+                            <input type="text" id="c_buyer_tel">
+                        </div>
+                        <div class="form-group">
+                            <label>Email</label>
+                            <input type="email" id="c_buyer_email">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>📝 Invoice Details</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Invoice No. *</label>
+                            <input type="text" id="c_invoice_no" placeholder="예: CI-2024-001">
+                        </div>
+                        <div class="form-group">
+                            <label>Date *</label>
+                            <input type="date" id="c_date">
+                        </div>
+                        <div class="form-group">
+                            <label>Payment Terms *</label>
+                            <select id="c_payment_terms">
+                                <option value="">선택하세요</option>
+                                <option value="T/T in Advance">T/T in Advance</option>
+                                <option value="T/T 30 Days">T/T 30 Days</option>
+                                <option value="T/T 60 Days">T/T 60 Days</option>
+                                <option value="L/C at Sight">L/C at Sight</option>
+                                <option value="L/C 30 Days">L/C 30 Days</option>
+                                <option value="L/C 60 Days">L/C 60 Days</option>
+                                <option value="D/P at Sight">D/P at Sight</option>
+                                <option value="D/A 30 Days">D/A 30 Days</option>
+                                <option value="Free of Charge">Free of Charge (무상)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Incoterms *</label>
+                            <select id="c_incoterms">
+                                <option value="">선택하세요</option>
+                                <option value="EXW">EXW</option>
+                                <option value="FOB">FOB</option>
+                                <option value="CFR">CFR</option>
+                                <option value="CIF">CIF</option>
+                                <option value="DAP">DAP</option>
+                                <option value="DDP">DDP</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Port of Loading</label>
+                            <input type="text" id="c_port_loading">
+                        </div>
+                        <div class="form-group">
+                            <label>Port of Discharge</label>
+                            <input type="text" id="c_port_discharge">
+                        </div>
+                        <div class="form-group">
+                            <label>Country of Origin</label>
+                            <input type="text" id="c_origin" placeholder="예: Republic of Korea">
+                        </div>
+                        <div class="form-group">
+                            <label>Currency *</label>
+                            <select id="c_currency">
+                                <option value="USD">USD</option>
+                                <option value="EUR">EUR</option>
+                                <option value="KRW">KRW</option>
+                                <option value="JPY">JPY</option>
+                                <option value="CNY">CNY</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section items-section">
+                    <h3>📦 Items</h3>
+                    <div id="c_items_container">
+                        <div class="item-row">
+                            <div class="form-group">
+                                <label>Description / HS Code *</label>
+                                <textarea class="c_description" placeholder="상세 품목 설명 및 HS Code 입력&#10;예: Premium Green Tea Powder&#10;HS Code: 0902.10.0000&#10;Grade: Organic, Food Grade&#10;Packing: 500g per bag"></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label>Quantity *</label>
+                                <input type="number" class="c_quantity">
+                            </div>
+                            <div class="form-group">
+                                <label>Unit</label>
+                                <select class="c_unit">
+                                    <option value="PCS">PCS</option>
+                                    <option value="EA">EA</option>
+                                    <option value="SET">SET</option>
+                                    <option value="KG">KG</option>
+                                    <option value="G">G</option>
+                                    <option value="L">L</option>
+                                    <option value="ML">ML</option>
+                                    <option value="CTN">CTN</option>
+                                    <option value="BOX">BOX</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Unit Price *</label>
+                                <input type="number" step="0.01" class="c_unit_price">
+                            </div>
+                            <div class="form-group">
+                                <label>Amount</label>
+                                <input type="number" step="0.01" class="c_amount" readonly>
+                            </div>
+                            <div class="form-group">
+                                <label>&nbsp;</label>
+                                <button class="btn btn-danger" onclick="removeItem(this)">삭제</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-secondary" onclick="addItem('c')">+ 품목 추가</button>
+                    
+                    <div style="margin-top: 25px; padding: 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 10px; color: white;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; font-size: 18px; font-weight: 600;">
+                            <div>
+                                <span style="opacity: 0.9;">Total Quantity:</span>
+                                <span id="c_total_quantity" style="margin-left: 10px; font-size: 24px;">0</span>
+                            </div>
+                            <div style="text-align: right;">
+                                <span style="opacity: 0.9;">Total Amount:</span>
+                                <span id="c_total_amount" style="margin-left: 10px; font-size: 24px;">0.00</span>
+                                <span id="c_total_currency" style="margin-left: 5px;">USD</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>📌 Remarks (특이사항)</h3>
+                    <div class="form-group full-width">
+                        <label>Special Terms & Conditions</label>
+                        <textarea id="c_remarks" rows="6" placeholder="예:&#10;- Goods are new and unused&#10;- Made in Korea&#10;- All products meet international quality standards&#10;- Certificate of Origin available upon request"></textarea>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>🏢 Company Seal (회사 도장)</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Upload Seal Image (도장 이미지 업로드)</label>
+                            <input type="file" id="c_seal_upload" accept="image/*" onchange="handleSealUpload('c', this)">
+                            <small style="color: #666;">권장: PNG 투명 배경, 정사각형</small>
+                        </div>
+                        <div class="form-group">
+                            <label>Seal Size (도장 크기): <span id="c_seal_size_value">100</span>px</label>
+                            <input type="range" id="c_seal_size" min="50" max="200" value="100" style="width: 100%;" oninput="updateSealSize('c', this.value)">
+                        </div>
+                    </div>
+                    <div id="c_seal_preview" style="margin-top: 10px; padding: 20px; background: #f8f9fa; border-radius: 8px; text-align: center; display: none;">
+                        <p style="margin-bottom: 10px; font-weight: 600;">미리보기:</p>
+                        <img id="c_seal_image" style="max-width: 100%; border: 1px solid #ddd;">
+                    </div>
+                    <input type="hidden" id="c_seal_data">
+                </div>
+
+                <div class="button-group">
+                    <button class="btn btn-primary" onclick="generatePDF('commercial')">📥 PDF 다운로드</button>
+                    <button class="btn btn-primary" onclick="exportToExcel('commercial')" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">📊 Excel 다운로드</button>
+                    <button class="btn btn-success" onclick="saveData('commercial')">💾 데이터 저장</button>
+                    <button class="btn btn-secondary" onclick="loadData('commercial')">📂 데이터 불러오기</button>
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- Packing List Section -->
+            <div id="packing" class="document-section">
+                <h2 class="section-title">📦 Packing List</h2>
+                <p class="section-subtitle">포장 명세서 - 화물 포장 상세 정보</p>
+
+                <div class="form-section">
+                    <h3>📤 Shipper Information (송하인 정보)</h3>
+                    <div class="form-grid">
+                        <div class="form-group full-width">
+                            <label>Company Name *</label>
+                            <input type="text" id="pk_shipper_company">
+                        </div>
+                        <div class="form-group full-width">
+                            <label>Address *</label>
+                            <textarea id="pk_shipper_address"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>📥 Consignee Information (수하인 정보)</h3>
+                    <div class="form-grid">
+                        <div class="form-group full-width">
+                            <label>Company Name *</label>
+                            <input type="text" id="pk_consignee_company">
+                        </div>
+                        <div class="form-group full-width">
+                            <label>Address *</label>
+                            <textarea id="pk_consignee_address"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>📝 Packing List Details</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Packing List No. *</label>
+                            <input type="text" id="pk_no" placeholder="예: PL-2024-001">
+                        </div>
+                        <div class="form-group">
+                            <label>Date *</label>
+                            <input type="date" id="pk_date">
+                        </div>
+                        <div class="form-group">
+                            <label>Invoice No.</label>
+                            <input type="text" id="pk_invoice_ref">
+                        </div>
+                        <div class="form-group">
+                            <label>Total Cartons</label>
+                            <input type="number" id="pk_total_cartons" placeholder="20">
+                        </div>
+                        <div class="form-group">
+                            <label>Port of Loading</label>
+                            <input type="text" id="pk_port_loading">
+                        </div>
+                        <div class="form-group">
+                            <label>Port of Discharge</label>
+                            <input type="text" id="pk_port_discharge">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section items-section">
+                    <h3>📦 Packing Details</h3>
+                    <div id="pk_items_container">
+                        <div class="item-row" style="grid-template-columns: 2fr 0.8fr 0.8fr 0.8fr 0.8fr 0.8fr 1fr 1fr 1fr 1fr 80px; gap: 8px;">
+                            <div class="form-group">
+                                <label>Description *</label>
+                                <textarea class="pk_description" placeholder="상세 품목 설명&#10;예: Premium Green Tea Powder&#10;Packing: 500g per bag, 20 bags per carton"></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label>Quantity *<br><small>(카톤 수)</small></label>
+                                <input type="number" class="pk_quantity" placeholder="10">
+                            </div>
+                            <div class="form-group">
+                                <label>L (cm)</label>
+                                <input type="number" step="0.1" class="pk_length" placeholder="50">
+                            </div>
+                            <div class="form-group">
+                                <label>W (cm)</label>
+                                <input type="number" step="0.1" class="pk_width" placeholder="40">
+                            </div>
+                            <div class="form-group">
+                                <label>H (cm)</label>
+                                <input type="number" step="0.1" class="pk_height" placeholder="30">
+                            </div>
+                            <div class="form-group">
+                                <label>Carton No.</label>
+                                <input type="text" class="pk_carton" placeholder="1-10">
+                            </div>
+                            <div class="form-group">
+                                <label>Unit N.W.<br><small>(kg/ctn)</small></label>
+                                <input type="number" step="0.01" class="pk_unit_nw" placeholder="50.00">
+                            </div>
+                            <div class="form-group">
+                                <label>Unit G.W.<br><small>(kg/ctn)</small></label>
+                                <input type="number" step="0.01" class="pk_unit_gw" placeholder="55.00">
+                            </div>
+                            <div class="form-group">
+                                <label>Total N.W.<br><small>(kg)</small></label>
+                                <input type="number" step="0.01" class="pk_nw" readonly style="background: #e9ecef;">
+                            </div>
+                            <div class="form-group">
+                                <label>Total G.W.<br><small>(kg)</small></label>
+                                <input type="number" step="0.01" class="pk_gw" readonly style="background: #e9ecef;">
+                            </div>
+                            <div class="form-group">
+                                <label>CBM (m³)</label>
+                                <input type="number" step="0.001" class="pk_cbm" readonly placeholder="0.000" style="background: #e9ecef;">
+                            </div>
+                            <div class="form-group">
+                                <label>&nbsp;</label>
+                                <button class="btn btn-danger" onclick="removeItem(this)">삭제</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-secondary" onclick="addItem('pk')">+ 품목 추가</button>
+                    
+                    <div style="margin-top: 25px; padding: 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 10px; color: white;">
+                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; font-size: 18px; font-weight: 600;">
+                            <div>
+                                <span style="opacity: 0.9;">Total Quantity:</span><br>
+                                <span id="pk_total_quantity" style="font-size: 24px;">0</span>
+                            </div>
+                            <div style="text-align: center;">
+                                <span style="opacity: 0.9;">Total N.W.:</span><br>
+                                <span id="pk_total_nw" style="font-size: 24px;">0.00</span>
+                                <span style="font-size: 16px;"> KG</span>
+                            </div>
+                            <div style="text-align: center;">
+                                <span style="opacity: 0.9;">Total G.W.:</span><br>
+                                <span id="pk_total_gw" style="font-size: 24px;">0.00</span>
+                                <span style="font-size: 16px;"> KG</span>
+                            </div>
+                            <div style="text-align: right;">
+                                <span style="opacity: 0.9;">Total CBM:</span><br>
+                                <span id="pk_total_cbm" style="font-size: 24px;">0.000</span>
+                                <span style="font-size: 16px;"> m³</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>🏢 Company Seal (회사 도장)</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Upload Seal Image (도장 이미지 업로드)</label>
+                            <input type="file" id="pk_seal_upload" accept="image/*" onchange="handleSealUpload('pk', this)">
+                            <small style="color: #666;">권장: PNG 투명 배경, 정사각형</small>
+                        </div>
+                        <div class="form-group">
+                            <label>Seal Size (도장 크기): <span id="pk_seal_size_value">100</span>px</label>
+                            <input type="range" id="pk_seal_size" min="50" max="200" value="100" style="width: 100%;" oninput="updateSealSize('pk', this.value)">
+                        </div>
+                    </div>
+                    <div id="pk_seal_preview" style="margin-top: 10px; padding: 20px; background: #f8f9fa; border-radius: 8px; text-align: center; display: none;">
+                        <p style="margin-bottom: 10px; font-weight: 600;">미리보기:</p>
+                        <img id="pk_seal_image" style="max-width: 100%; border: 1px solid #ddd;">
+                    </div>
+                    <input type="hidden" id="pk_seal_data">
+                </div>
+
+                <div class="button-group">
+                    <button class="btn btn-primary" onclick="generatePDF('packing')">📥 PDF 다운로드</button>
+                    <button class="btn btn-primary" onclick="exportToExcel('packing')" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">📊 Excel 다운로드</button>
+                    <button class="btn btn-success" onclick="saveData('packing')">💾 데이터 저장</button>
+                    <button class="btn btn-secondary" onclick="loadData('packing')">📂 데이터 불러오기</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PDF Template (Hidden) -->
+    <div id="pdf-template" class="pdf-template">
+        <!-- Content will be dynamically generated -->
+    </div>
+
+    <script>
+        // Switch between sections (tab functionality)
+        function switchSection(sectionId) {
+            // Hide all sections
+            document.querySelectorAll('.document-section').forEach(section => {
+                section.classList.remove('active');
+            });
+            
+            // Deactivate all nav buttons
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Show selected section
+            const targetSection = document.getElementById(sectionId);
+            if (targetSection) {
+                targetSection.classList.add('active');
+            }
+            
+            // Activate the corresponding button
+            const buttons = document.querySelectorAll('.nav-btn');
+            if (sectionId === 'proforma') {
+                buttons[0].classList.add('active');
+            } else if (sectionId === 'commercial') {
+                buttons[1].classList.add('active');
+            } else if (sectionId === 'packing') {
+                buttons[2].classList.add('active');
+            }
+            
+            // Scroll to top of page
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Add item row
+        function addItem(prefix) {
+            const container = document.getElementById(`${prefix}_items_container`);
+            const firstRow = container.querySelector('.item-row');
+            const newRow = firstRow.cloneNode(true);
+            
+            // Clear input values
+            newRow.querySelectorAll('input, textarea').forEach(input => {
+                if (!input.readOnly) {
+                    input.value = '';
+                }
+            });
+            
+            container.appendChild(newRow);
+            
+            // Add event listeners for calculation
+            addCalculationListeners(newRow, prefix);
+            
+            // Recalculate totals for invoices and packing list
+            if (prefix === 'p' || prefix === 'c' || prefix === 'pk') {
+                calculateTotals(prefix);
+            }
+        }
+
+        // Remove item row
+        function removeItem(button) {
+            const container = button.closest('.item-row').parentElement;
+            const row = button.closest('.item-row');
+            
+            if (container.children.length > 1) {
+                // Determine prefix based on container id
+                let prefix = '';
+                if (container.id === 'p_items_container') prefix = 'p';
+                else if (container.id === 'c_items_container') prefix = 'c';
+                else if (container.id === 'pk_items_container') prefix = 'pk';
+                
+                row.remove();
+                
+                // Recalculate totals after removal
+                if (prefix === 'p' || prefix === 'c' || prefix === 'pk') {
+                    calculateTotals(prefix);
+                }
+            } else {
+                alert('최소 1개의 품목은 필요합니다.');
+            }
+        }
+
+        // Add calculation listeners
+        function addCalculationListeners(row, prefix) {
+            if (prefix === 'p' || prefix === 'c') {
+                // Invoice calculations
+                const quantity = row.querySelector(`.${prefix}_quantity`);
+                const unitPrice = row.querySelector(`.${prefix}_unit_price`);
+                const amount = row.querySelector(`.${prefix}_amount`);
+                
+                if (quantity && unitPrice && amount) {
+                    quantity.addEventListener('input', () => calculateAmount(row, prefix));
+                    unitPrice.addEventListener('input', () => calculateAmount(row, prefix));
+                }
+            } else if (prefix === 'pk') {
+                // Packing List auto-calculations
+                const quantity = row.querySelector('.pk_quantity');
+                const length = row.querySelector('.pk_length');
+                const width = row.querySelector('.pk_width');
+                const height = row.querySelector('.pk_height');
+                const unitNW = row.querySelector('.pk_unit_nw');
+                const unitGW = row.querySelector('.pk_unit_gw');
+                
+                // Add listeners to all input fields that affect calculations
+                [quantity, length, width, height, unitNW, unitGW].forEach(field => {
+                    if (field) {
+                        field.addEventListener('input', () => calculatePackingDetails(row));
+                    }
+                });
+            }
+        }
+
+        // Calculate packing details (CBM, N.W., G.W.) for Packing List
+        function calculatePackingDetails(row) {
+            const quantity = parseFloat(row.querySelector('.pk_quantity')?.value) || 0;
+            const length = parseFloat(row.querySelector('.pk_length')?.value) || 0;
+            const width = parseFloat(row.querySelector('.pk_width')?.value) || 0;
+            const height = parseFloat(row.querySelector('.pk_height')?.value) || 0;
+            const unitNW = parseFloat(row.querySelector('.pk_unit_nw')?.value) || 0;
+            const unitGW = parseFloat(row.querySelector('.pk_unit_gw')?.value) || 0;
+            
+            // Calculate CBM: (L × W × H ÷ 1,000,000) × Quantity
+            const cbmPerCarton = (length * width * height) / 1000000;
+            const totalCBM = cbmPerCarton * quantity;
+            
+            // Calculate Total Weights
+            const totalNW = unitNW * quantity;
+            const totalGW = unitGW * quantity;
+            
+            // Update readonly fields
+            const cbmField = row.querySelector('.pk_cbm');
+            const nwField = row.querySelector('.pk_nw');
+            const gwField = row.querySelector('.pk_gw');
+            
+            if (cbmField) cbmField.value = totalCBM.toFixed(3);
+            if (nwField) nwField.value = totalNW.toFixed(2);
+            if (gwField) gwField.value = totalGW.toFixed(2);
+            
+            // Update totals
+            calculateTotals('pk');
+        }
+
+        // Handle seal image upload
+        function handleSealUpload(prefix, input) {
+            const file = input.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const sealData = e.target.result;
+                
+                // Store seal data
+                document.getElementById(`${prefix}_seal_data`).value = sealData;
+                
+                // Update preview
+                const previewDiv = document.getElementById(`${prefix}_seal_preview`);
+                const previewImg = document.getElementById(`${prefix}_seal_image`);
+                const sizeValue = document.getElementById(`${prefix}_seal_size`).value;
+                
+                previewImg.src = sealData;
+                previewImg.style.width = sizeValue + 'px';
+                previewImg.style.height = sizeValue + 'px';
+                previewDiv.style.display = 'block';
+                
+                showNotification('도장 이미지가 업로드되었습니다!');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Update seal size
+        function updateSealSize(prefix, size) {
+            document.getElementById(`${prefix}_seal_size_value`).textContent = size;
+            
+            const previewImg = document.getElementById(`${prefix}_seal_image`);
+            if (previewImg && previewImg.src) {
+                previewImg.style.width = size + 'px';
+                previewImg.style.height = size + 'px';
+            }
+        }
+
+        // Calculate amount
+        function calculateAmount(row, prefix) {
+            const quantity = parseFloat(row.querySelector(`.${prefix}_quantity`).value) || 0;
+            const unitPrice = parseFloat(row.querySelector(`.${prefix}_unit_price`).value) || 0;
+            const amount = row.querySelector(`.${prefix}_amount`);
+            
+            amount.value = (quantity * unitPrice).toFixed(2);
+            
+            // Update totals for invoice types
+            if (prefix === 'p' || prefix === 'c') {
+                calculateTotals(prefix);
+            }
+        }
+
+        // Calculate totals for all items
+        function calculateTotals(prefix) {
+            const container = document.getElementById(`${prefix}_items_container`);
+            const rows = container.querySelectorAll('.item-row');
+            
+            if (prefix === 'p' || prefix === 'c') {
+                // Invoice calculations
+                let totalQuantity = 0;
+                let totalAmount = 0;
+                
+                rows.forEach(row => {
+                    const quantity = parseFloat(row.querySelector(`.${prefix}_quantity`)?.value) || 0;
+                    const amount = parseFloat(row.querySelector(`.${prefix}_amount`)?.value) || 0;
+                    
+                    totalQuantity += quantity;
+                    totalAmount += amount;
+                });
+                
+                // Update display
+                const totalQtyElement = document.getElementById(`${prefix}_total_quantity`);
+                const totalAmtElement = document.getElementById(`${prefix}_total_amount`);
+                
+                if (totalQtyElement) {
+                    totalQtyElement.textContent = totalQuantity.toLocaleString();
+                }
+                
+                if (totalAmtElement) {
+                    totalAmtElement.textContent = totalAmount.toFixed(2);
+                }
+                
+                // Update currency display
+                const currencySelect = document.getElementById(`${prefix}_currency`);
+                const totalCurrencyElement = document.getElementById(`${prefix}_total_currency`);
+                if (currencySelect && totalCurrencyElement) {
+                    totalCurrencyElement.textContent = currencySelect.value;
+                }
+            } else if (prefix === 'pk') {
+                // Packing List calculations
+                let totalQuantity = 0;
+                let totalNW = 0;
+                let totalGW = 0;
+                let totalCBM = 0;
+                
+                rows.forEach(row => {
+                    const quantity = parseFloat(row.querySelector('.pk_quantity')?.value) || 0;
+                    const nw = parseFloat(row.querySelector('.pk_nw')?.value) || 0;
+                    const gw = parseFloat(row.querySelector('.pk_gw')?.value) || 0;
+                    const cbm = parseFloat(row.querySelector('.pk_cbm')?.value) || 0;
+                    
+                    totalQuantity += quantity;
+                    totalNW += nw;
+                    totalGW += gw;
+                    totalCBM += cbm;
+                });
+                
+                // Update display
+                const totalQtyElement = document.getElementById('pk_total_quantity');
+                const totalNWElement = document.getElementById('pk_total_nw');
+                const totalGWElement = document.getElementById('pk_total_gw');
+                const totalCBMElement = document.getElementById('pk_total_cbm');
+                
+                if (totalQtyElement) {
+                    totalQtyElement.textContent = totalQuantity.toLocaleString();
+                }
+                
+                if (totalNWElement) {
+                    totalNWElement.textContent = totalNW.toFixed(2);
+                }
+                
+                if (totalGWElement) {
+                    totalGWElement.textContent = totalGW.toFixed(2);
+                }
+                
+                if (totalCBMElement) {
+                    totalCBMElement.textContent = totalCBM.toFixed(3);
+                }
+            }
+        }
+
+        // Initialize calculation listeners on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            // Set today's date as default
+            const today = new Date().toISOString().split('T')[0];
+            document.querySelectorAll('input[type="date"]').forEach(input => {
+                if (!input.value) input.value = today;
+            });
+
+            // Add listeners to initial rows
+            ['p', 'c', 'pk'].forEach(prefix => {
+                const container = document.getElementById(`${prefix}_items_container`);
+                if (container) {
+                    container.querySelectorAll('.item-row').forEach(row => {
+                        addCalculationListeners(row, prefix);
+                    });
+                    
+                    // Calculate initial totals for invoices and packing list
+                    if (prefix === 'p' || prefix === 'c' || prefix === 'pk') {
+                        calculateTotals(prefix);
+                    }
+                }
+                
+                // Add currency change listener for invoices
+                const currencySelect = document.getElementById(`${prefix}_currency`);
+                if (currencySelect && (prefix === 'p' || prefix === 'c')) {
+                    currencySelect.addEventListener('change', function() {
+                        const totalCurrencyElement = document.getElementById(`${prefix}_total_currency`);
+                        if (totalCurrencyElement) {
+                            totalCurrencyElement.textContent = this.value;
+                        }
+                    });
+                }
+            });
+        });
+
+        // Save data to localStorage
+        function saveData(type) {
+            const data = {};
+            const prefix = type === 'proforma' ? 'p' : type === 'commercial' ? 'c' : 'pk';
+            
+            // Get all input fields
+            document.querySelectorAll(`#${type} input, #${type} select, #${type} textarea`).forEach(field => {
+                if (field.id) {
+                    data[field.id] = field.value;
+                }
+            });
+            
+            // Get items
+            const items = [];
+            document.querySelectorAll(`#${prefix}_items_container .item-row`).forEach(row => {
+                const item = {};
+                row.querySelectorAll('input, textarea, select').forEach(field => {
+                    if (field.className) {
+                        item[field.className] = field.value;
+                    }
+                });
+                items.push(item);
+            });
+            data.items = items;
+            
+            localStorage.setItem(`trade_${type}`, JSON.stringify(data));
+            showNotification('데이터가 저장되었습니다!');
+        }
+
+        // Load data from localStorage
+        function loadData(type) {
+            const data = JSON.parse(localStorage.getItem(`trade_${type}`));
+            if (!data) {
+                alert('저장된 데이터가 없습니다.');
+                return;
+            }
+            
+            const prefix = type === 'proforma' ? 'p' : type === 'commercial' ? 'c' : 'pk';
+            
+            // Load basic fields
+            Object.keys(data).forEach(key => {
+                if (key !== 'items') {
+                    const field = document.getElementById(key);
+                    if (field) field.value = data[key];
+                }
+            });
+            
+            // Load items
+            if (data.items && data.items.length > 0) {
+                const container = document.getElementById(`${prefix}_items_container`);
+                container.innerHTML = '';
+                
+                data.items.forEach(item => {
+                    const row = document.createElement('div');
+                    row.className = 'item-row';
+                    
+                    let html = '';
+                    Object.keys(item).forEach(className => {
+                        if (className.includes('description')) {
+                            html += `
+                                <div class="form-group">
+                                    <label>Description / HS Code *</label>
+                                    <textarea class="${className}">${item[className]}</textarea>
+                                </div>
+                            `;
+                        } else if (className.includes('unit') && !className.includes('unit_price')) {
+                            // Handle unit field - use select for p and c, input for pk
+                            if (prefix === 'p' || prefix === 'c') {
+                                html += `
+                                    <div class="form-group">
+                                        <label>Unit</label>
+                                        <select class="${className}">
+                                            <option value="PCS" ${item[className] === 'PCS' ? 'selected' : ''}>PCS</option>
+                                            <option value="EA" ${item[className] === 'EA' ? 'selected' : ''}>EA</option>
+                                            <option value="SET" ${item[className] === 'SET' ? 'selected' : ''}>SET</option>
+                                            <option value="KG" ${item[className] === 'KG' ? 'selected' : ''}>KG</option>
+                                            <option value="G" ${item[className] === 'G' ? 'selected' : ''}>G</option>
+                                            <option value="L" ${item[className] === 'L' ? 'selected' : ''}>L</option>
+                                            <option value="ML" ${item[className] === 'ML' ? 'selected' : ''}>ML</option>
+                                            <option value="CTN" ${item[className] === 'CTN' ? 'selected' : ''}>CTN</option>
+                                            <option value="BOX" ${item[className] === 'BOX' ? 'selected' : ''}>BOX</option>
+                                        </select>
+                                    </div>
+                                `;
+                            } else {
+                                html += `
+                                    <div class="form-group">
+                                        <label>Unit</label>
+                                        <input type="text" class="${className}" value="${item[className]}">
+                                    </div>
+                                `;
+                            }
+                        } else if (className.includes('amount')) {
+                            html += `
+                                <div class="form-group">
+                                    <label>Amount</label>
+                                    <input type="number" step="0.01" class="${className}" value="${item[className]}" readonly>
+                                </div>
+                            `;
+                        } else if (className.includes('quantity') || className.includes('unit_price') || className.includes('length') || className.includes('width') || className.includes('height') || className.includes('unit_nw') || className.includes('unit_gw') || className.includes('nw') || className.includes('gw') || className.includes('cbm')) {
+                            const label = className.split('_').slice(1).join(' ') || className;
+                            const step = className.includes('cbm') ? '0.001' : '0.01';
+                            // Readonly for calculated fields in packing list
+                            const isReadonly = (prefix === 'pk' && (className.includes('pk_nw') || className.includes('pk_gw') || className.includes('pk_cbm')));
+                            const readonlyAttr = isReadonly ? 'readonly style="background: #e9ecef;"' : '';
+                            html += `
+                                <div class="form-group">
+                                    <label>${label}</label>
+                                    <input type="number" step="${step}" class="${className}" value="${item[className]}" ${readonlyAttr}>
+                                </div>
+                            `;
+                        } else {
+                            const label = className.split('_').slice(1).join(' ') || className;
+                            html += `
+                                <div class="form-group">
+                                    <label>${label}</label>
+                                    <input type="text" class="${className}" value="${item[className]}">
+                                </div>
+                            `;
+                        }
+                    });
+                    
+                    html += `
+                        <div class="form-group">
+                            <label>&nbsp;</label>
+                            <button class="btn btn-danger" onclick="removeItem(this)">삭제</button>
+                        </div>
+                    `;
+                    
+                    row.innerHTML = html;
+                    container.appendChild(row);
+                    addCalculationListeners(row, prefix);
+                });
+            }
+            
+            showNotification('데이터를 불러왔습니다!');
+            
+            // Recalculate totals after loading
+            if (prefix === 'p' || prefix === 'c' || prefix === 'pk') {
+                calculateTotals(prefix);
+            }
+            
+            // Restore seal preview if exists
+            const sealData = document.getElementById(`${prefix}_seal_data`)?.value;
+            if (sealData) {
+                const previewDiv = document.getElementById(`${prefix}_seal_preview`);
+                const previewImg = document.getElementById(`${prefix}_seal_image`);
+                const sizeValue = document.getElementById(`${prefix}_seal_size`)?.value || 100;
+                
+                if (previewDiv && previewImg) {
+                    previewImg.src = sealData;
+                    previewImg.style.width = sizeValue + 'px';
+                    previewImg.style.height = sizeValue + 'px';
+                    previewDiv.style.display = 'block';
+                }
+            }
+        }
+
+        // Show notification
+        function showNotification(message) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+
+        // Export to Excel
+        function exportToExcel(type) {
+            try {
+                // Check if XLSX library is loaded
+                if (typeof XLSX === 'undefined') {
+                    alert('Excel 라이브러리 로딩 중입니다. 잠시 후 다시 시도해주세요.');
+                    return;
+                }
+                
+                const prefix = type === 'proforma' ? 'p' : type === 'commercial' ? 'c' : 'pk';
+                
+                // Create a new workbook
+                const wb = XLSX.utils.book_new();
+                
+                // Prepare data based on document type
+                let worksheetData = [];
+                
+                if (type === 'proforma' || type === 'commercial') {
+                    // Invoice data structure
+                    const docTitle = type === 'proforma' ? 'PROFORMA INVOICE' : 'COMMERCIAL INVOICE';
+                    
+                    worksheetData.push([docTitle]);
+                    worksheetData.push([]);
+                    
+                    // Seller Information
+                    worksheetData.push(['SELLER INFORMATION']);
+                    worksheetData.push(['Company', document.getElementById(`${prefix}_seller_company`)?.value || '']);
+                    worksheetData.push(['Address', document.getElementById(`${prefix}_seller_address`)?.value || '']);
+                    worksheetData.push(['Tel', document.getElementById(`${prefix}_seller_tel`)?.value || '']);
+                    worksheetData.push(['Email', document.getElementById(`${prefix}_seller_email`)?.value || '']);
+                    worksheetData.push([]);
+                    
+                    // Buyer Information
+                    worksheetData.push(['BUYER INFORMATION']);
+                    worksheetData.push(['Company', document.getElementById(`${prefix}_buyer_company`)?.value || '']);
+                    worksheetData.push(['Address', document.getElementById(`${prefix}_buyer_address`)?.value || '']);
+                    worksheetData.push(['Tel', document.getElementById(`${prefix}_buyer_tel`)?.value || '']);
+                    worksheetData.push(['Email', document.getElementById(`${prefix}_buyer_email`)?.value || '']);
+                    worksheetData.push([]);
+                    
+                    // Invoice Details
+                    worksheetData.push(['INVOICE DETAILS']);
+                    worksheetData.push(['Invoice No.', document.getElementById(`${prefix}_invoice_no`)?.value || '']);
+                    worksheetData.push(['Date', document.getElementById(`${prefix}_date`)?.value || '']);
+                    worksheetData.push(['Payment Terms', document.getElementById(`${prefix}_payment_terms`)?.value || '']);
+                    worksheetData.push(['Incoterms', document.getElementById(`${prefix}_incoterms`)?.value || '']);
+                    worksheetData.push(['Port of Loading', document.getElementById(`${prefix}_port_loading`)?.value || '']);
+                    worksheetData.push(['Port of Discharge', document.getElementById(`${prefix}_port_discharge`)?.value || '']);
+                    
+                    if (type === 'proforma') {
+                        worksheetData.push(['Validity', document.getElementById(`${prefix}_validity`)?.value || '']);
+                    } else {
+                        worksheetData.push(['Country of Origin', document.getElementById(`${prefix}_country_origin`)?.value || '']);
+                    }
+                    
+                    worksheetData.push(['Currency', document.getElementById(`${prefix}_currency`)?.value || '']);
+                    worksheetData.push([]);
+                    
+                    // Items Table
+                    worksheetData.push(['ITEMS']);
+                    worksheetData.push(['No.', 'Description / HS Code', 'Quantity', 'Unit', 'Unit Price', 'Amount']);
+                    
+                    const container = document.getElementById(`${prefix}_items_container`);
+                    if (container) {
+                        const rows = container.querySelectorAll('.item-row');
+                        let itemNo = 1;
+                        
+                        rows.forEach(row => {
+                            const description = row.querySelector(`.${prefix}_description`)?.value || '';
+                            const quantity = row.querySelector(`.${prefix}_quantity`)?.value || '';
+                            const unit = row.querySelector(`.${prefix}_unit`)?.value || '';
+                            const unitPrice = row.querySelector(`.${prefix}_unit_price`)?.value || '';
+                            const amount = row.querySelector(`.${prefix}_amount`)?.value || '';
+                            
+                            worksheetData.push([itemNo++, description, quantity, unit, unitPrice, amount]);
+                        });
+                    }
+                    
+                    worksheetData.push([]);
+                    worksheetData.push(['', '', '', '', 'Total Quantity:', document.getElementById(`${prefix}_total_quantity`)?.textContent || '0']);
+                    worksheetData.push(['', '', '', '', 'Total Amount:', document.getElementById(`${prefix}_total_amount`)?.textContent || '0.00']);
+                    worksheetData.push([]);
+                    
+                    // Bank Information (Proforma only)
+                    if (type === 'proforma') {
+                        const bankName = document.getElementById(`${prefix}_bank_name`)?.value;
+                        if (bankName) {
+                            worksheetData.push(['BANK INFORMATION']);
+                            worksheetData.push(['Bank Name', bankName]);
+                            worksheetData.push(['Branch', document.getElementById(`${prefix}_bank_branch`)?.value || '']);
+                            worksheetData.push(['Account Holder', document.getElementById(`${prefix}_bank_account_holder`)?.value || '']);
+                            worksheetData.push(['Account Number', document.getElementById(`${prefix}_bank_account_number`)?.value || '']);
+                            worksheetData.push(['SWIFT Code', document.getElementById(`${prefix}_bank_swift`)?.value || '']);
+                            worksheetData.push(['Bank Address', document.getElementById(`${prefix}_bank_address`)?.value || '']);
+                            worksheetData.push([]);
+                        }
+                    }
+                    
+                    // Remarks
+                    const remarks = document.getElementById(`${prefix}_remarks`)?.value;
+                    if (remarks) {
+                        worksheetData.push(['REMARKS']);
+                        worksheetData.push([remarks]);
+                    }
+                    
+                } else if (type === 'packing') {
+                    // Packing List data structure
+                    worksheetData.push(['PACKING LIST']);
+                    worksheetData.push([]);
+                    
+                    // Shipper Information
+                    worksheetData.push(['SHIPPER INFORMATION']);
+                    worksheetData.push(['Company', document.getElementById('pk_shipper_company')?.value || '']);
+                    worksheetData.push(['Address', document.getElementById('pk_shipper_address')?.value || '']);
+                    worksheetData.push(['Tel', document.getElementById('pk_shipper_tel')?.value || '']);
+                    worksheetData.push(['Email', document.getElementById('pk_shipper_email')?.value || '']);
+                    worksheetData.push([]);
+                    
+                    // Consignee Information
+                    worksheetData.push(['CONSIGNEE INFORMATION']);
+                    worksheetData.push(['Company', document.getElementById('pk_consignee_company')?.value || '']);
+                    worksheetData.push(['Address', document.getElementById('pk_consignee_address')?.value || '']);
+                    worksheetData.push(['Tel', document.getElementById('pk_consignee_tel')?.value || '']);
+                    worksheetData.push(['Email', document.getElementById('pk_consignee_email')?.value || '']);
+                    worksheetData.push([]);
+                    
+                    // Packing List Details
+                    worksheetData.push(['PACKING LIST DETAILS']);
+                    worksheetData.push(['P/L No.', document.getElementById('pk_pl_no')?.value || '']);
+                    worksheetData.push(['Date', document.getElementById('pk_date')?.value || '']);
+                    worksheetData.push(['Invoice Reference', document.getElementById('pk_invoice_ref')?.value || '']);
+                    worksheetData.push(['Total Cartons', document.getElementById('pk_total_cartons')?.value || '']);
+                    worksheetData.push(['Port of Loading', document.getElementById('pk_port_loading')?.value || '']);
+                    worksheetData.push(['Port of Discharge', document.getElementById('pk_port_discharge')?.value || '']);
+                    worksheetData.push([]);
+                    
+                    // Packing Details Table
+                    worksheetData.push(['PACKING DETAILS']);
+                    worksheetData.push(['No.', 'Description', 'Quantity (Cartons)', 'L (cm)', 'W (cm)', 'H (cm)', 'Carton No.', 'Unit N.W. (kg/ctn)', 'Unit G.W. (kg/ctn)', 'Total N.W. (kg)', 'Total G.W. (kg)', 'CBM (m³)']);
+                    
+                    const container = document.getElementById('pk_items_container');
+                    if (container) {
+                        const rows = container.querySelectorAll('.item-row');
+                        let itemNo = 1;
+                        
+                        rows.forEach(row => {
+                            const description = row.querySelector('.pk_description')?.value || '';
+                            const quantity = row.querySelector('.pk_quantity')?.value || '';
+                            const length = row.querySelector('.pk_length')?.value || '';
+                            const width = row.querySelector('.pk_width')?.value || '';
+                            const height = row.querySelector('.pk_height')?.value || '';
+                            const cartonNo = row.querySelector('.pk_carton')?.value || '';
+                            const unitNW = row.querySelector('.pk_unit_nw')?.value || '';
+                            const unitGW = row.querySelector('.pk_unit_gw')?.value || '';
+                            const totalNW = row.querySelector('.pk_nw')?.value || '';
+                            const totalGW = row.querySelector('.pk_gw')?.value || '';
+                            const cbm = row.querySelector('.pk_cbm')?.value || '';
+                            
+                            worksheetData.push([itemNo++, description, quantity, length, width, height, cartonNo, unitNW, unitGW, totalNW, totalGW, cbm]);
+                        });
+                    }
+                    
+                    worksheetData.push([]);
+                    worksheetData.push(['', '', 'Total Quantity:', document.getElementById('pk_total_quantity')?.textContent || '0']);
+                    worksheetData.push(['', '', 'Total N.W.:', document.getElementById('pk_total_nw')?.textContent || '0.00', 'KG']);
+                    worksheetData.push(['', '', 'Total G.W.:', document.getElementById('pk_total_gw')?.textContent || '0.00', 'KG']);
+                    worksheetData.push(['', '', 'Total CBM:', document.getElementById('pk_total_cbm')?.textContent || '0.000', 'm³']);
+                }
+                
+                // Create worksheet from data
+                const ws = XLSX.utils.aoa_to_sheet(worksheetData);
+                
+                // Set column widths
+                const colWidths = type === 'packing' 
+                    ? [{wch: 5}, {wch: 30}, {wch: 12}, {wch: 8}, {wch: 8}, {wch: 8}, {wch: 12}, {wch: 15}, {wch: 15}, {wch: 12}, {wch: 12}, {wch: 10}]
+                    : [{wch: 15}, {wch: 50}, {wch: 12}, {wch: 10}, {wch: 15}, {wch: 15}];
+                
+                ws['!cols'] = colWidths;
+                
+                // Add worksheet to workbook
+                const sheetName = type === 'proforma' ? 'Proforma Invoice' : type === 'commercial' ? 'Commercial Invoice' : 'Packing List';
+                XLSX.utils.book_append_sheet(wb, ws, sheetName);
+                
+                // Generate filename
+                const invoiceNo = document.getElementById(`${prefix}_invoice_no`)?.value || 
+                                  document.getElementById('pk_pl_no')?.value || 
+                                  'document';
+                const filename = `${type}_${invoiceNo}.xlsx`;
+                
+                // Download file
+                XLSX.writeFile(wb, filename);
+                
+                showNotification(`Excel 파일이 다운로드되었습니다: ${filename}`);
+                
+            } catch (error) {
+                console.error('Excel export error:', error);
+                alert('Excel 파일 생성 중 오류가 발생했습니다. 콘솔을 확인해주세요.\n\n오류: ' + error.message);
+            }
+        }
+
+        // Generate PDF
+        async function generatePDF(type) {
+            try {
+                const prefix = type === 'proforma' ? 'p' : type === 'commercial' ? 'c' : 'pk';
+                
+                // Validate required fields
+                if (!validateForm(type, prefix)) {
+                    return;
+                }
+                
+                // Build PDF content
+                const pdfContent = buildPDFContent(type, prefix);
+                
+                // Show template
+                const template = document.getElementById('pdf-template');
+                template.innerHTML = pdfContent;
+                template.classList.add('generating');
+                
+                // Wait for rendering
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                // Generate PDF using html2canvas
+                const canvas = await html2canvas(template, {
+                    scale: 2,
+                    useCORS: true,
+                    logging: false,
+                    backgroundColor: '#ffffff'
+                });
+                
+                const imgData = canvas.toDataURL('image/png');
+                
+                // Create PDF
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                
+                const imgWidth = 210; // A4 width in mm
+                const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                
+                let heightLeft = imgHeight;
+                let position = 0;
+                
+                pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                heightLeft -= 297; // A4 height
+                
+                while (heightLeft > 0) {
+                    position = heightLeft - imgHeight;
+                    pdf.addPage();
+                    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                    heightLeft -= 297;
+                }
+                
+                // Save PDF
+                const filename = `${type}_${document.getElementById(`${prefix}_invoice_no`).value || type}.pdf`;
+                pdf.save(filename);
+                
+                // Hide template
+                template.classList.remove('generating');
+                
+                showNotification('PDF가 생성되었습니다!');
+                
+            } catch (error) {
+                console.error('PDF 생성 오류:', error);
+                alert('PDF 생성 중 오류가 발생했습니다. 콘솔을 확인해주세요.');
+                document.getElementById('pdf-template').classList.remove('generating');
+            }
+        }
+
+        // Validate form
+        function validateForm(type, prefix) {
+            const requiredFields = [
+                `${prefix}_seller_company`,
+                `${prefix}_invoice_no`,
+                `${prefix}_date`
+            ];
+            
+            for (let fieldId of requiredFields) {
+                const field = document.getElementById(fieldId);
+                if (!field || !field.value.trim()) {
+                    alert(`필수 항목을 입력해주세요: ${fieldId}`);
+                    return false;
+                }
+            }
+            
+            // Check at least one item
+            const container = document.getElementById(`${prefix}_items_container`);
+            const items = container.querySelectorAll('.item-row');
+            if (items.length === 0) {
+                alert('최소 1개의 품목을 입력해주세요.');
+                return false;
+            }
+            
+            return true;
+        }
+
+        // Build PDF content
+        function buildPDFContent(type, prefix) {
+            let title = '';
+            if (type === 'proforma') title = 'PROFORMA INVOICE';
+            else if (type === 'commercial') title = 'COMMERCIAL INVOICE';
+            else title = 'PACKING LIST';
+            
+            const invoiceNo = document.getElementById(`${prefix}_invoice_no`).value || 'N/A';
+            const date = document.getElementById(`${prefix}_date`).value || '';
+            
+            // Get seller info
+            let sellerLabel = 'SELLER';
+            if (type === 'packing') sellerLabel = 'SHIPPER';
+            
+            const sellerCompany = document.getElementById(`${prefix}_${type === 'packing' ? 'shipper' : 'seller'}_company`).value;
+            const sellerAddress = document.getElementById(`${prefix}_${type === 'packing' ? 'shipper' : 'seller'}_address`).value;
+            const sellerTel = document.getElementById(`${prefix}_seller_tel`)?.value || '';
+            const sellerEmail = document.getElementById(`${prefix}_seller_email`)?.value || '';
+            
+            // Get buyer info
+            let buyerLabel = 'BUYER';
+            if (type === 'packing') buyerLabel = 'CONSIGNEE';
+            
+            const buyerCompany = document.getElementById(`${prefix}_${type === 'packing' ? 'consignee' : 'buyer'}_company`).value;
+            const buyerAddress = document.getElementById(`${prefix}_${type === 'packing' ? 'consignee' : 'buyer'}_address`).value;
+            const buyerTel = document.getElementById(`${prefix}_buyer_tel`)?.value || '';
+            const buyerEmail = document.getElementById(`${prefix}_buyer_email`)?.value || '';
+            
+            let html = `
+                <div class="pdf-header">
+                    <div class="pdf-title">${title}</div>
+                    <div class="pdf-info-grid">
+                        <div class="pdf-info-block">
+                            <h4>${sellerLabel}</h4>
+                            <p><strong>${sellerCompany}</strong></p>
+                            <p>${sellerAddress.replace(/\n/g, '<br>')}</p>
+                            ${sellerTel ? `<p>Tel: ${sellerTel}</p>` : ''}
+                            ${sellerEmail ? `<p>Email: ${sellerEmail}</p>` : ''}
+                        </div>
+                        <div class="pdf-info-block">
+                            <h4>${buyerLabel}</h4>
+                            <p><strong>${buyerCompany}</strong></p>
+                            <p>${buyerAddress.replace(/\n/g, '<br>')}</p>
+                            ${buyerTel ? `<p>Tel: ${buyerTel}</p>` : ''}
+                            ${buyerEmail ? `<p>Email: ${buyerEmail}</p>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Invoice details
+            html += '<div class="pdf-info-grid" style="margin-bottom: 20px;">';
+            html += '<div class="pdf-info-block">';
+            html += `<p><strong>Invoice No.:</strong> ${invoiceNo}</p>`;
+            html += `<p><strong>Date:</strong> ${date}</p>`;
+            
+            if (type !== 'packing') {
+                const paymentTerms = document.getElementById(`${prefix}_payment_terms`).value;
+                const incoterms = document.getElementById(`${prefix}_incoterms`).value;
+                const currency = document.getElementById(`${prefix}_currency`).value;
+                
+                if (paymentTerms) html += `<p><strong>Payment Terms:</strong> ${paymentTerms}</p>`;
+                if (incoterms) html += `<p><strong>Incoterms:</strong> ${incoterms}</p>`;
+                if (currency) html += `<p><strong>Currency:</strong> ${currency}</p>`;
+            }
+            
+            html += '</div>';
+            html += '<div class="pdf-info-block">';
+            
+            const portLoading = document.getElementById(`${prefix}_port_loading`)?.value;
+            const portDischarge = document.getElementById(`${prefix}_port_discharge`)?.value;
+            
+            if (portLoading) html += `<p><strong>Port of Loading:</strong> ${portLoading}</p>`;
+            if (portDischarge) html += `<p><strong>Port of Discharge:</strong> ${portDischarge}</p>`;
+            
+            if (type === 'proforma') {
+                const validity = document.getElementById(`${prefix}_validity`).value;
+                if (validity) html += `<p><strong>Validity:</strong> ${validity}</p>`;
+            }
+            
+            if (type === 'commercial') {
+                const origin = document.getElementById('c_origin').value;
+                if (origin) html += `<p><strong>Country of Origin:</strong> ${origin}</p>`;
+            }
+            
+            if (type === 'packing') {
+                const totalCartons = document.getElementById('pk_total_cartons').value;
+                const invoiceRef = document.getElementById('pk_invoice_ref').value;
+                if (invoiceRef) html += `<p><strong>Invoice No.:</strong> ${invoiceRef}</p>`;
+                if (totalCartons) html += `<p><strong>Total Cartons:</strong> ${totalCartons}</p>`;
+            }
+            
+            html += '</div></div>';
+            
+            // Items table
+            html += '<table class="pdf-table">';
+            
+            if (type === 'packing') {
+                html += `
+                    <thead>
+                        <tr>
+                            <th>No.</th>
+                            <th style="width: 30%;">DESCRIPTION</th>
+                            <th>QTY</th>
+                            <th>DIMENSIONS<br>(L×W×H cm)</th>
+                            <th>CARTON NO.</th>
+                            <th>N.W. (KG)</th>
+                            <th>G.W. (KG)</th>
+                            <th>CBM (m³)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                `;
+            } else {
+                const currency = document.getElementById(`${prefix}_currency`).value;
+                html += `
+                    <thead>
+                        <tr>
+                            <th>No.</th>
+                            <th style="width: 40%;">DESCRIPTION / HS CODE</th>
+                            <th>QUANTITY</th>
+                            <th>UNIT</th>
+                            <th>UNIT PRICE</th>
+                            <th>AMOUNT (${currency})</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                `;
+            }
+            
+            // Get items
+            const container = document.getElementById(`${prefix}_items_container`);
+            const rows = container.querySelectorAll('.item-row');
+            let totalAmount = 0;
+            let totalNW = 0;
+            let totalGW = 0;
+            let totalCBM = 0;
+            
+            rows.forEach((row, index) => {
+                html += '<tr>';
+                html += `<td>${index + 1}</td>`;
+                
+                const description = row.querySelector(`.${prefix}_description`).value;
+                html += `<td class="description-cell">${description.replace(/\n/g, '<br>')}</td>`;
+                
+                const quantity = row.querySelector(`.${prefix}_quantity`).value;
+                html += `<td>${quantity}</td>`;
+                
+                if (type === 'packing') {
+                    const length = parseFloat(row.querySelector('.pk_length')?.value) || 0;
+                    const width = parseFloat(row.querySelector('.pk_width')?.value) || 0;
+                    const height = parseFloat(row.querySelector('.pk_height')?.value) || 0;
+                    const dimensions = length && width && height ? `${length}×${width}×${height}` : '-';
+                    
+                    const carton = row.querySelector('.pk_carton').value || '-';
+                    const nw = parseFloat(row.querySelector('.pk_nw').value) || 0;
+                    const gw = parseFloat(row.querySelector('.pk_gw').value) || 0;
+                    const cbm = parseFloat(row.querySelector('.pk_cbm').value) || 0;
+                    
+                    html += `<td>${dimensions}</td>`;
+                    html += `<td>${carton}</td>`;
+                    html += `<td>${nw.toFixed(2)}</td>`;
+                    html += `<td>${gw.toFixed(2)}</td>`;
+                    html += `<td>${cbm.toFixed(3)}</td>`;
+                    
+                    totalNW += nw;
+                    totalGW += gw;
+                    totalCBM += cbm;
+                } else {
+                    const unit = row.querySelector(`.${prefix}_unit`).value;
+                    const unitPrice = parseFloat(row.querySelector(`.${prefix}_unit_price`).value) || 0;
+                    const amount = parseFloat(row.querySelector(`.${prefix}_amount`).value) || 0;
+                    
+                    html += `<td>${unit}</td>`;
+                    html += `<td>${unitPrice.toFixed(2)}</td>`;
+                    html += `<td>${amount.toFixed(2)}</td>`;
+                    
+                    totalAmount += amount;
+                }
+                
+                html += '</tr>';
+            });
+            
+            // Total row
+            if (type === 'packing') {
+                html += `
+                    <tr style="background: #e9ecef; font-weight: bold;">
+                        <td colspan="5" class="text-right">TOTAL</td>
+                        <td>${totalNW.toFixed(2)}</td>
+                        <td>${totalGW.toFixed(2)}</td>
+                        <td>${totalCBM.toFixed(3)}</td>
+                    </tr>
+                `;
+            } else {
+                const currency = document.getElementById(`${prefix}_currency`).value;
+                html += `
+                    <tr style="background: #e9ecef; font-weight: bold;">
+                        <td colspan="5" class="text-right">TOTAL</td>
+                        <td>${totalAmount.toFixed(2)} ${currency}</td>
+                    </tr>
+                `;
+            }
+            
+            html += '</tbody></table>';
+            
+            // Bank Information for Proforma Invoice only (after Items table)
+            if (type === 'proforma') {
+                const bankName = document.getElementById('p_bank_name')?.value;
+                const bankBranch = document.getElementById('p_bank_branch')?.value;
+                const bankHolder = document.getElementById('p_bank_holder')?.value;
+                const bankAccount = document.getElementById('p_bank_account')?.value;
+                const bankSwift = document.getElementById('p_bank_swift')?.value;
+                const bankAddress = document.getElementById('p_bank_address')?.value;
+                
+                if (bankName || bankAccount || bankSwift) {
+                    html += `
+                        <div class="pdf-info-block" style="margin-top: 20px; margin-bottom: 20px; background: #f8f9fa;">
+                            <h4>BANK INFORMATION</h4>
+                            ${bankName ? `<p><strong>Bank Name:</strong> ${bankName}</p>` : ''}
+                            ${bankBranch ? `<p><strong>Branch:</strong> ${bankBranch}</p>` : ''}
+                            ${bankHolder ? `<p><strong>Account Holder:</strong> ${bankHolder}</p>` : ''}
+                            ${bankAccount ? `<p><strong>Account Number:</strong> ${bankAccount}</p>` : ''}
+                            ${bankSwift ? `<p><strong>SWIFT Code:</strong> ${bankSwift}</p>` : ''}
+                            ${bankAddress ? `<p><strong>Bank Address:</strong> ${bankAddress}</p>` : ''}
+                        </div>
+                    `;
+                }
+            }
+            
+            // Remarks for Proforma Invoice and Commercial Invoice
+            if (type === 'proforma' || type === 'commercial') {
+                const prefix = type === 'proforma' ? 'p' : 'c';
+                const remarks = document.getElementById(`${prefix}_remarks`)?.value;
+                if (remarks && remarks.trim()) {
+                    html += `
+                        <div class="pdf-info-block" style="margin-top: 20px; background: #f8f9fa;">
+                            <h4>REMARKS</h4>
+                            <p style="white-space: pre-wrap; line-height: 1.8;">${remarks}</p>
+                        </div>
+                    `;
+                }
+            }
+            
+            // Footer
+            const prefix = type === 'proforma' ? 'p' : type === 'commercial' ? 'c' : 'pk';
+            const sealData = document.getElementById(`${prefix}_seal_data`)?.value;
+            const sealSize = document.getElementById(`${prefix}_seal_size`)?.value || 100;
+            
+            html += `
+                <div class="pdf-footer">
+                    <div class="pdf-footer-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 40px;">
+                        <div>
+                            <p><strong>For ${sellerCompany}</strong></p>
+                            <br><br><br>
+                            <p>_______________________</p>
+                            <p>Authorized Signature</p>
+                        </div>
+                        <div class="text-right">
+                            ${sealData ? `<img src="${sealData}" style="width: ${sealSize}px; height: ${sealSize}px; display: block; margin-left: auto;">` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            return html;
+        }
+    </script>
+</body>
+</html>
